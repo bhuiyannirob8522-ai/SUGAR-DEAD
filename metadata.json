@@ -1,0 +1,6 @@
+{
+  "name": "Sugar Pop",
+  "description": "An offline Candy Crush-style match-3 puzzle game with glossy candies, 20 levels, boosters, and star ratings.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
