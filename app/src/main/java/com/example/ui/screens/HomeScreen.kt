@@ -83,6 +83,12 @@ import com.example.ui.theme.MintTertiary
 import com.example.ui.theme.OnCaramelContainer
 import kotlinx.coroutines.delay
 
+import android.content.Intent
+import android.net.Uri
+import androidx.compose.ui.platform.LocalContext
+import com.example.ui.components.UpdateAvailableDialog
+import com.example.update.LiveContentValidator
+
 @Composable
 fun HomeScreen(
     uiState: MapUiState,
@@ -91,9 +97,13 @@ fun HomeScreen(
     onClaimDaily: () -> Unit,
     onToggleSound: (Boolean) -> Unit,
     onToggleHaptics: (Boolean) -> Unit,
+    onSaveRepoAndSync: (String) -> Unit,
+    onCheckUpdatesNow: () -> Unit,
+    onDismissUpdate: (remindLaterOnly: Boolean) -> Unit,
     onResetProgress: () -> Unit,
     onDismissMessage: () -> Unit,
 ) {
+    val context = LocalContext.current
     var showSettings by remember { mutableStateOf(false) }
     var showHowToPlay by remember { mutableStateOf(false) }
     var showResetConfirm by remember { mutableStateOf(false) }
@@ -228,9 +238,9 @@ fun HomeScreen(
                 modifier = Modifier.padding(top = 6.dp),
             ) {
                 Text(
-                    text = stringResource(R.string.tagline),
+                    text = uiState.liveAnnouncement ?: stringResource(R.string.tagline),
                     style = MaterialTheme.typography.labelLarge,
-                    color = CocoaText,
+                    color = if (uiState.liveAnnouncement != null) BerryPrimary else CocoaText,
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 5.dp),
                 )
             }
@@ -386,6 +396,13 @@ fun HomeScreen(
         SettingsDialog(
             soundEnabled = uiState.settings.soundEnabled,
             hapticsEnabled = uiState.settings.hapticsEnabled,
+            currentVersion = uiState.currentVersionName,
+            githubRepo = uiState.settings.githubRepo,
+            liveLevelsVersion = uiState.settings.liveLevelsVersion,
+            isSyncing = uiState.isSyncing,
+            syncStatusText = uiState.syncStatusText,
+            onSaveRepoAndSync = onSaveRepoAndSync,
+            onCheckNow = onCheckUpdatesNow,
             onToggleSound = onToggleSound,
             onToggleHaptics = onToggleHaptics,
             onHowToPlay = {
@@ -397,6 +414,24 @@ fun HomeScreen(
                 showResetConfirm = true
             },
             onDismiss = { showSettings = false },
+        )
+    }
+
+    val updateInfo = uiState.availableUpdate
+    if (updateInfo != null) {
+        UpdateAvailableDialog(
+            updateInfo = updateInfo,
+            onUpdateNow = { url ->
+                onDismissUpdate(true)
+                if (LiveContentValidator.isSafeDownloadUrl(url)) {
+                    runCatching {
+                        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
+                        context.startActivity(intent)
+                    }
+                }
+            },
+            onLater = { onDismissUpdate(true) },
+            onSkipVersion = { onDismissUpdate(false) },
         )
     }
 

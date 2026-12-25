@@ -1,7 +1,26 @@
 package com.example.game
 
 object LevelCatalog {
-    val milestoneLevels = setOf(5, 10, 15, 20)
+    val milestoneLevels = setOf(5, 10, 15, 20, 25, 30)
+
+    @Volatile
+    private var liveLevelsOverlay: List<LevelDefinition> = emptyList()
+
+    val allLevels: List<LevelDefinition>
+        get() {
+            if (liveLevelsOverlay.isEmpty()) return builtInLevels
+            val merged = builtInLevels.associateBy { it.number }.toMutableMap()
+            liveLevelsOverlay.forEach { merged[it.number] = it }
+            return merged.values.sortedBy { it.number }
+        }
+
+    fun applyLiveLevels(levels: List<LevelDefinition>) {
+        liveLevelsOverlay = levels
+    }
+
+    fun resetToBuiltIn() {
+        liveLevelsOverlay = emptyList()
+    }
 
     private fun jellyFromPattern(rows: List<String>): Map<GridPos, Int> {
         val map = mutableMapOf<GridPos, Int>()
@@ -47,7 +66,7 @@ object LevelCatalog {
         )
     }
 
-    val allLevels: List<LevelDefinition> = listOf(
+    private val builtInLevels: List<LevelDefinition> = listOf(
         // Levels 1-5: 7x7 inviting intro
         LevelDefinition(
             number = 1,

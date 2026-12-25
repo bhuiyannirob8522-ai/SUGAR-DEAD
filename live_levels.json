@@ -1,0 +1,28 @@
+{
+  "version": "1.0",
+  "announcement": "Sweet Match-3 Adventure",
+  "levels": [
+    {
+      "number": 21,
+      "title": "Bonus Berry Hill",
+      "size": 8,
+      "moves": 26,
+      "colors": 5,
+      "starScores": [4200, 6800, 9600],
+      "jelly": [
+        "........",
+        "..1111..",
+        ".12..21.",
+        ".121121.",
+        ".121121.",
+        ".12..21.",
+        "..1111..",
+        "........"
+      ],
+      "goals": [
+        { "type": "JELLY" }
+      ],
+      "chest": false
+    }
+  ]
+}

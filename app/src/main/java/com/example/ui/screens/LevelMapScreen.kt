@@ -103,7 +103,9 @@ fun LevelMapScreen(
 ) {
     var selectedLevel by remember { mutableStateOf<LevelDefinition?>(null) }
     val scrollState = rememberScrollState()
-    val levels = LevelCatalog.allLevels
+    val levels = remember(uiState.totalLevelCount, uiState.settings.liveLevelsVersion) {
+        LevelCatalog.allLevels
+    }
     val progressMap = remember(uiState.levels) { uiState.levels.associateBy { it.levelNumber } }
 
     LaunchedEffect(uiState.messageBanner) {

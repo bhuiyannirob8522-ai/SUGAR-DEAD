@@ -67,6 +67,9 @@ class MainActivity : ComponentActivity() {
                             onClaimDaily = { mapViewModel.claimDailyReward() },
                             onToggleSound = { mapViewModel.setSoundEnabled(it) },
                             onToggleHaptics = { mapViewModel.setHapticsEnabled(it) },
+                            onSaveRepoAndSync = { mapViewModel.saveGithubRepoAndSync(it) },
+                            onCheckUpdatesNow = { mapViewModel.checkNow() },
+                            onDismissUpdate = { mapViewModel.dismissUpdate(it) },
                             onResetProgress = { mapViewModel.resetAllProgress() },
                             onDismissMessage = { mapViewModel.clearMessage() },
                         )

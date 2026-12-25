@@ -158,6 +158,51 @@ class GameRepository(private val dao: GameDao) {
         dao.upsertSettings(settings.copy(hapticsEnabled = enabled))
     }
 
+    suspend fun setGithubRepo(repo: String) {
+        val settings = dao.getSettings() ?: PlayerSettingsEntity()
+        dao.upsertSettings(settings.copy(githubRepo = repo))
+    }
+
+    suspend fun saveCachedLiveLevels(
+        rawJson: String,
+        version: String,
+        announcement: String?,
+        newLevelNumbers: List<Int>,
+    ) {
+        ensureSeeded()
+        val settings = dao.getSettings() ?: PlayerSettingsEntity()
+        dao.upsertSettings(
+            settings.copy(
+                cachedLiveLevelsJson = rawJson,
+                liveLevelsVersion = version,
+                liveAnnouncement = announcement.orEmpty(),
+                lastSyncMillis = System.currentTimeMillis(),
+            )
+        )
+        // Ensure newly added live levels have progress rows (unlock if previous level is cleared)
+        for (num in newLevelNumbers.sorted()) {
+            if (dao.getLevel(num) == null) {
+                val prevCleared = dao.getLevel(num - 1)?.cleared ?: (num == 1)
+                dao.upsertLevel(
+                    LevelProgressEntity(
+                        levelNumber = num,
+                        unlocked = prevCleared,
+                        stars = 0,
+                        bestScore = 0,
+                        cleared = false,
+                    )
+                )
+            }
+        }
+    }
+
+    suspend fun setDismissedUpdateTag(tag: String) {
+        val settings = dao.getSettings() ?: PlayerSettingsEntity()
+        dao.upsertSettings(settings.copy(dismissedUpdateTag = tag))
+    }
+
+    suspend fun getSettingsOnce(): PlayerSettingsEntity = dao.getSettings() ?: PlayerSettingsEntity()
+
     suspend fun resetAllProgress() {
         val settings = dao.getSettings() ?: PlayerSettingsEntity()
         dao.clearClaimedChests()

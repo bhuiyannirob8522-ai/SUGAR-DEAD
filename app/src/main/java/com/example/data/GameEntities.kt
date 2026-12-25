@@ -30,4 +30,10 @@ data class PlayerSettingsEntity(
     val soundEnabled: Boolean = true,
     val hapticsEnabled: Boolean = true,
     val lastDailyRewardDay: Long = 0L,
+    val githubRepo: String = "",
+    val cachedLiveLevelsJson: String = "",
+    val liveLevelsVersion: String = "",
+    val liveAnnouncement: String = "",
+    val lastSyncMillis: Long = 0L,
+    val dismissedUpdateTag: String = "",
 )

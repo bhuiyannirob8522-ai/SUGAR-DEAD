@@ -25,6 +25,7 @@ import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.CardGiftcard
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.CloudDownload
 import androidx.compose.material.icons.rounded.DeleteForever
 import androidx.compose.material.icons.rounded.GridOn
 import androidx.compose.material.icons.rounded.HelpOutline
@@ -33,11 +34,16 @@ import androidx.compose.material.icons.rounded.Map
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.rounded.Sync
+import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.Vibration
 import androidx.compose.material.icons.rounded.VolumeUp
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
@@ -69,6 +75,7 @@ import com.example.game.GoalProgress
 import com.example.game.GoalSpec
 import com.example.game.LevelDefinition
 import com.example.game.SpecialType
+import com.example.update.AppUpdateInfo
 import com.example.ui.theme.BerryContainer
 import com.example.ui.theme.BerryPrimary
 import com.example.ui.theme.CaramelContainer
@@ -542,57 +549,248 @@ fun PauseDialog(
 fun SettingsDialog(
     soundEnabled: Boolean,
     hapticsEnabled: Boolean,
+    currentVersion: String,
+    githubRepo: String,
+    liveLevelsVersion: String,
+    isSyncing: Boolean,
+    syncStatusText: String?,
+    onSaveRepoAndSync: (String) -> Unit,
+    onCheckNow: () -> Unit,
     onToggleSound: (Boolean) -> Unit,
     onToggleHaptics: (Boolean) -> Unit,
     onHowToPlay: () -> Unit,
     onResetRequest: () -> Unit,
     onDismiss: () -> Unit,
 ) {
+    var repoInput by remember(githubRepo) { mutableStateOf(githubRepo) }
+
     SugarDialogCard(
         title = stringResource(R.string.label_settings),
+        subtitle = "Sugar Pop v$currentVersion" + if (liveLevelsVersion.isNotBlank()) "  •  Levels v$liveLevelsVersion" else "",
         onDismiss = onDismiss,
     ) {
-        ToggleRow(
-            icon = Icons.Rounded.VolumeUp,
-            label = stringResource(R.string.label_sound_fx),
-            checked = soundEnabled,
-            onToggle = onToggleSound,
-            tag = "settings_sound_switch",
-        )
-        Spacer(Modifier.height(10.dp))
-        ToggleRow(
-            icon = Icons.Rounded.Vibration,
-            label = stringResource(R.string.label_haptics),
-            checked = hapticsEnabled,
-            onToggle = onToggleHaptics,
-            tag = "settings_haptics_switch",
-        )
-        Spacer(Modifier.height(16.dp))
-        SugarMintButton(
-            text = stringResource(R.string.label_how_to_play),
-            icon = Icons.Rounded.HelpOutline,
-            onClick = onHowToPlay,
-            modifier = Modifier.fillMaxWidth(),
-            height = 48.dp,
-            tag = "settings_help_button",
-        )
-        Spacer(Modifier.height(10.dp))
-        TextButton(
-            onClick = onResetRequest,
-            modifier = Modifier.testTag("settings_reset_button"),
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState()),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            ToggleRow(
+                icon = Icons.Rounded.VolumeUp,
+                label = stringResource(R.string.label_sound_fx),
+                checked = soundEnabled,
+                onToggle = onToggleSound,
+                tag = "settings_sound_switch",
+            )
+            Spacer(Modifier.height(8.dp))
+            ToggleRow(
+                icon = Icons.Rounded.Vibration,
+                label = stringResource(R.string.label_haptics),
+                checked = hapticsEnabled,
+                onToggle = onToggleHaptics,
+                tag = "settings_haptics_switch",
+            )
+
+            Spacer(Modifier.height(14.dp))
+
+            // Auto-Update & Live Levels Config Card
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(Color(0xFFFFF2F8))
+                    .border(1.5.dp, Color(0xFFF6C2DC), RoundedCornerShape(18.dp))
+                    .padding(12.dp),
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.SystemUpdate,
+                        contentDescription = null,
+                        tint = BerryPrimary,
+                        modifier = Modifier.size(20.dp),
+                    )
+                    Text(
+                        text = "Auto-Update & Live Levels",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = CocoaText,
+                    )
+                }
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = "Enter your public GitHub repo (username/repo) to check APK releases and sync live_levels.json.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = CocoaMuted,
+                )
+                Spacer(Modifier.height(8.dp))
+                OutlinedTextField(
+                    value = repoInput,
+                    onValueChange = { repoInput = it },
+                    singleLine = true,
+                    placeholder = { Text("username/sugar-pop", style = MaterialTheme.typography.bodyMedium) },
+                    shape = RoundedCornerShape(14.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = BerryPrimary,
+                        unfocusedBorderColor = Color(0xFFE7B3CD),
+                        focusedContainerColor = Color.White,
+                        unfocusedContainerColor = Color.White,
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("settings_repo_input"),
+                )
+                if (!syncStatusText.isNullOrBlank()) {
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        text = syncStatusText,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = BerryPrimary,
+                    )
+                }
+                Spacer(Modifier.height(10.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    SugarPillButton(
+                        text = if (isSyncing) "Syncing..." else "Save & Sync",
+                        icon = Icons.Rounded.Sync,
+                        onClick = { onSaveRepoAndSync(repoInput) },
+                        enabled = !isSyncing,
+                        height = 44.dp,
+                        modifier = Modifier.weight(1.2f),
+                        tag = "settings_save_sync_button",
+                    )
+                    SugarCreamButton(
+                        text = "Check",
+                        icon = Icons.Rounded.Refresh,
+                        onClick = onCheckNow,
+                        height = 44.dp,
+                        modifier = Modifier.weight(0.8f),
+                        tag = "settings_check_update_button",
+                    )
+                }
+                if (isSyncing) {
+                    Spacer(Modifier.height(6.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(16.dp),
+                            strokeWidth = 2.dp,
+                            color = BerryPrimary,
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text("Contacting GitHub...", style = MaterialTheme.typography.labelSmall, color = CocoaMuted)
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(14.dp))
+            SugarMintButton(
+                text = stringResource(R.string.label_how_to_play),
+                icon = Icons.Rounded.HelpOutline,
+                onClick = onHowToPlay,
+                modifier = Modifier.fillMaxWidth(),
+                height = 48.dp,
+                tag = "settings_help_button",
+            )
+            Spacer(Modifier.height(6.dp))
+            TextButton(
+                onClick = onResetRequest,
+                modifier = Modifier.testTag("settings_reset_button"),
+            ) {
+                Icon(
+                    Icons.Rounded.DeleteForever,
+                    contentDescription = null,
+                    tint = CoralWarning,
+                    modifier = Modifier.size(18.dp),
+                )
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    stringResource(R.string.action_reset_progress),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = CoralWarning,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun UpdateAvailableDialog(
+    updateInfo: AppUpdateInfo,
+    onUpdateNow: (String) -> Unit,
+    onLater: () -> Unit,
+    onSkipVersion: () -> Unit,
+) {
+    SugarDialogCard(
+        title = "Update Available!",
+        subtitle = "${updateInfo.releaseTitle} (${updateInfo.latestVersion})",
+        onDismiss = onLater,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(64.dp)
+                .clip(CircleShape)
+                .background(CaramelContainer),
+            contentAlignment = Alignment.Center,
         ) {
             Icon(
-                Icons.Rounded.DeleteForever,
-                contentDescription = null,
-                tint = CoralWarning,
-                modifier = Modifier.size(18.dp),
+                imageVector = Icons.Rounded.CloudDownload,
+                contentDescription = "New version ready to download",
+                tint = BerryPrimary,
+                modifier = Modifier.size(34.dp),
             )
-            Spacer(Modifier.width(6.dp))
-            Text(
-                stringResource(R.string.action_reset_progress),
-                style = MaterialTheme.typography.labelLarge,
-                color = CoralWarning,
+        }
+        Spacer(Modifier.height(12.dp))
+        Text(
+            text = updateInfo.releaseNotes,
+            style = MaterialTheme.typography.bodyLarge,
+            color = CocoaText,
+            textAlign = TextAlign.Center,
+        )
+        Spacer(Modifier.height(6.dp))
+        Text(
+            text = if (updateInfo.isDirectApk) {
+                "Downloads the latest APK safely via your browser. Your saved progress stays intact!"
+            } else {
+                "Opens the official GitHub Release page so you can download the newest APK."
+            },
+            style = MaterialTheme.typography.bodyMedium,
+            color = CocoaMuted,
+            textAlign = TextAlign.Center,
+        )
+        Spacer(Modifier.height(18.dp))
+        SugarPillButton(
+            text = "Update Now",
+            icon = Icons.Rounded.CloudDownload,
+            onClick = { onUpdateNow(updateInfo.downloadUrl) },
+            modifier = Modifier.fillMaxWidth(),
+            tag = "update_now_button",
+        )
+        Spacer(Modifier.height(10.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            SugarCreamButton(
+                text = "Later",
+                onClick = onLater,
+                height = 46.dp,
+                modifier = Modifier.weight(1f),
+                tag = "update_later_button",
             )
+            TextButton(
+                onClick = onSkipVersion,
+                modifier = Modifier.weight(1f).testTag("update_skip_button"),
+            ) {
+                Text("Skip Version", style = MaterialTheme.typography.labelLarge, color = CocoaMuted)
+            }
         }
     }
 }
